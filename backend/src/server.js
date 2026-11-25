@@ -1,4 +1,5 @@
 import express from "express";
+import { streamConversation } from "./conversation.js";
 import { handleValidationError } from "./middleware/error-handler.js";
 import { validateConversation } from "./validators/conversation.js";
 
@@ -9,10 +10,7 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.post("/conversation", validateConversation, (req, res) => {
-  const userId = process.env.USER_ID;
-  res.json({ userId, message: req.body.message });
-});
+app.post("/conversation", validateConversation, streamConversation);
 
 app.use(handleValidationError);
 
