@@ -1,9 +1,14 @@
+import cors from "cors";
 import express from "express";
 import { streamConversation } from "./conversation.js";
 import { handleValidationError } from "./middleware/error-handler.js";
 import { validateConversation } from "./validators/conversation.js";
 
 const app = express();
+app.use(cors({
+  origin: "http://localhost:3001",
+  exposedHeaders: ["X-Vercel-AI-UI-Message-Stream"],
+}));
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
