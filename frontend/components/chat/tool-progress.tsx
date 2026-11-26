@@ -1,0 +1,70 @@
+import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
+import { CircleAlert, CircleCheck, CircleMinus, LoaderCircle } from "lucide-react";
+import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+
+const labelsByTool: Record<string, { running: string; complete: string; failed: string }> = {
+  checkEventConflicts: {
+    running: "Checking for conflicts…",
+    complete: "Conflict check complete",
+    failed: "Couldn’t check for conflicts",
+  },
+  filterEvents: {
+    running: "Searching calendar…",
+    complete: "Calendar search complete",
+    failed: "Couldn’t search the calendar",
+  },
+  getEventById: {
+    running: "Looking up event…",
+    complete: "Event lookup complete",
+    failed: "Couldn’t look up the event",
+  },
+  deleteEvent: {
+    running: "Removing event…",
+    complete: "Event removal request complete",
+    failed: "Couldn’t complete the event removal request",
+  },
+};
+
+const fallbackLabels = {
+  running: "Running calendar action…",
+  complete: "Calendar action complete",
+  failed: "Couldn’t complete the calendar action",
+};
+
+function getProgress(part: ToolUIPart | DynamicToolUIPart, active: boolean) {
+  const labels = labelsByTool[getToolName(part)] ?? fallbackLabels;
+
+  switch (part.state) {
+    case "input-streaming":
+    case "input-available":
+      if (!active) return { label: "Calendar action interrupted", icon: CircleMinus };
+      return {
+        label: part.state === "input-streaming" ? "Preparing calendar action…" : labels.running,
+        icon: LoaderCircle,
+        status: "running" as const,
+      };
+    case "output-available":
+      return { label: labels.complete, icon: CircleCheck };
+    case "output-error":
+      return { label: labels.failed, icon: CircleAlert, status: "error" as const };
+    default:
+      return null;
+  }
+}
+
+export function ToolProgress({ part, active }: { part: ToolUIPart | DynamicToolUIPart; active: boolean }) {
+  const progress = getProgress(part, active);
+  if (!progress) return null;
+
+  const { label, icon: Icon, status } = progress;
+  return (
+    <Trace role="status">
+      <TraceLine status={status}>
+        <TraceIcon>
+          <Icon className={status === "running" ? "motion-safe:animate-spin" : undefined} />
+        </TraceIcon>
+        <TraceTitle>{label}</TraceTitle>
+      </TraceLine>
+    </Trace>
+  );
+}

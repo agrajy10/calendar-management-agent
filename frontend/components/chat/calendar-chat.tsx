@@ -25,7 +25,7 @@ export function CalendarChat({ api }: { api: string }) {
       <ChatSidebar disabled={busy} onNewConversation={newConversation} />
       <main className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto]">
         <ChatHeader disabled={busy} onNewConversation={newConversation} />
-        <ChatTranscript messages={messages} waiting={status === "submitted"} />
+        <ChatTranscript messages={messages} status={status} />
         <ChatComposer
           key={id}
           busy={busy}
