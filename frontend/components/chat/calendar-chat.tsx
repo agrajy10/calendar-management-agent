@@ -12,7 +12,7 @@ export function CalendarChat({ api }: { api: string }) {
   const transport = useMemo(() => createConversationTransport(api), [api]);
   // A new chat ID selects fresh history and remounts the composer to clear its draft.
   const [chatId, setChatId] = useState<string>();
-  const { id, messages, sendMessage, status, stop, error } =
+  const { messages, sendMessage, status, stop, error } =
     useChat({ id: chatId, transport });
   const busy = status === "submitted" || status === "streaming";
 
@@ -27,7 +27,7 @@ export function CalendarChat({ api }: { api: string }) {
         <ChatHeader disabled={busy} onNewConversation={newConversation} />
         <ChatTranscript messages={messages} status={status} />
         <ChatComposer
-          key={id}
+          key={chatId}
           busy={busy}
           error={error}
           onSend={(text) => void sendMessage({ text })}
