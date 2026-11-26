@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { generateId } from "ai";
 import { useMemo, useState } from "react";
 import { ChatComposer } from "./chat-composer";
 import { ChatHeader, ChatSidebar } from "./chat-navigation";
@@ -9,16 +10,14 @@ import { createConversationTransport } from "./conversation-transport";
 
 export function CalendarChat({ api }: { api: string }) {
   const transport = useMemo(() => createConversationTransport(api), [api]);
-  const { messages, sendMessage, setMessages, status, stop, error, clearError } =
-    useChat({ transport });
-  // Changing the key remounts the composer and clears its draft for a new conversation.
-  const [composerKey, setComposerKey] = useState(0);
+  // A new chat ID selects fresh history and remounts the composer to clear its draft.
+  const [chatId, setChatId] = useState<string>();
+  const { id, messages, sendMessage, status, stop, error } =
+    useChat({ id: chatId, transport });
   const busy = status === "submitted" || status === "streaming";
 
   function newConversation() {
-    clearError();
-    setMessages([]);
-    setComposerKey((key) => key + 1);
+    setChatId(generateId());
   }
 
   return (
@@ -28,7 +27,7 @@ export function CalendarChat({ api }: { api: string }) {
         <ChatHeader disabled={busy} onNewConversation={newConversation} />
         <ChatTranscript messages={messages} waiting={status === "submitted"} />
         <ChatComposer
-          key={composerKey}
+          key={id}
           busy={busy}
           error={error}
           onSend={(text) => void sendMessage({ text })}

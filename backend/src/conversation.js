@@ -7,8 +7,20 @@ const calendarInstructions = readFileSync(
   new URL("../prompts/calendar-manager.md", import.meta.url),
   "utf8",
 );
+const historyByChatId = new Map();
+const activeChats = new Set();
 
 export async function streamConversation(req, res) {
+  const { chatId, message } = req.body;
+  if (activeChats.has(chatId)) {
+    return res.status(409).json({ error: "A reply is already streaming for this conversation." });
+  }
+
+  const messages = [
+    ...(historyByChatId.get(chatId) ?? []),
+    { role: "user", content: message },
+  ];
+  activeChats.add(chatId);
   const abort = new AbortController();
   const onClose = () => abort.abort();
   res.once("close", onClose);
@@ -17,11 +29,16 @@ export async function streamConversation(req, res) {
     const result = streamText({
       model: openai.responses(process.env.OPENAI_MODEL),
       instructions: `${calendarInstructions}\n\nCurrent time (UTC): ${new Date().toISOString()}`,
-      prompt: req.body.message,
+      messages,
       tools: calendarTools,
       stopWhen: isStepCount(5),
       providerOptions: { openai: { store: false } },
       abortSignal: abort.signal,
+      onEnd: ({ finishReason, responseMessages }) => {
+        if (!abort.signal.aborted && finishReason !== "error" && finishReason !== "interrupted") {
+          historyByChatId.set(chatId, [...messages, ...responseMessages]);
+        }
+      },
     });
 
     await pipeUIMessageStreamToResponse({
@@ -30,5 +47,6 @@ export async function streamConversation(req, res) {
     });
   } finally {
     res.off("close", onClose);
+    activeChats.delete(chatId);
   }
 }
