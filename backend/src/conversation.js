@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { openai } from "@ai-sdk/openai";
-import { isStepCount, pipeUIMessageStreamToResponse, streamText, toUIMessageStream } from "ai";
+import {
+  isStepCount,
+  pipeUIMessageStreamToResponse,
+  streamText,
+  toUIMessageStream,
+} from "ai";
 import { calendarTools } from "./calendar-tools.js";
 
 const calendarInstructions = readFileSync(
@@ -13,7 +18,9 @@ const activeChats = new Set();
 export async function streamConversation(req, res) {
   const { chatId, message } = req.body;
   if (activeChats.has(chatId)) {
-    return res.status(409).json({ error: "A reply is already streaming for this conversation." });
+    return res
+      .status(409)
+      .json({ error: "A reply is already streaming for this conversation." });
   }
 
   const messages = [
@@ -35,7 +42,11 @@ export async function streamConversation(req, res) {
       providerOptions: { openai: { store: false } },
       abortSignal: abort.signal,
       onEnd: ({ finishReason, responseMessages }) => {
-        if (!abort.signal.aborted && finishReason !== "error" && finishReason !== "interrupted") {
+        if (
+          !abort.signal.aborted &&
+          finishReason !== "error" &&
+          finishReason !== "interrupted"
+        ) {
           historyByChatId.set(chatId, [...messages, ...responseMessages]);
         }
       },

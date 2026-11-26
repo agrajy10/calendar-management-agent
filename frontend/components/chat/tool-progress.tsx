@@ -8,6 +8,16 @@ const labelsByTool: Record<string, { running: string; complete: string; failed: 
     complete: "Conflict check complete",
     failed: "Couldn’t check for conflicts",
   },
+  getEventRequirements: {
+    running: "Checking required event details…",
+    complete: "Event requirements loaded",
+    failed: "Couldn’t load event requirements",
+  },
+  findEventAttendees: {
+    running: "Looking up attendees…",
+    complete: "Attendee lookup complete",
+    failed: "Couldn’t look up attendees",
+  },
   filterEvents: {
     running: "Searching calendar…",
     complete: "Calendar search complete",

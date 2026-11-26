@@ -1,6 +1,15 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { createEvent, deleteEvent, filterEvents, getEventById } from "./events.js";
+import {
+  createEvent,
+  deleteEvent,
+  filterEvents,
+  findEventAttendees,
+  findEventConflicts,
+  getEventById,
+  getEventRequirements,
+  minimumEventAttendees,
+} from "./events.js";
 
 const timestamp = z.iso.datetime({ offset: true });
 const eventIdInput = z.strictObject({
@@ -8,13 +17,41 @@ const eventIdInput = z.strictObject({
 });
 
 export const calendarTools = {
+  checkEventConflicts: tool({
+    description: "Check a proposed booking window against all calendar events. Returns overlapping events, including events that cross either boundary. An empty result means no conflicts were found.",
+    inputSchema: z.strictObject({
+      startTime: timestamp.describe("Start of the proposed booking or day in ISO 8601 with a timezone offset."),
+      endTime: timestamp.describe("End of the proposed booking or day in ISO 8601 with a timezone offset."),
+    }).refine(({ startTime, endTime }) => Date.parse(endTime) > Date.parse(startTime), {
+      message: "The end time must be after the start time.",
+      path: ["endTime"],
+    }),
+    execute: findEventConflicts,
+  }),
+
+  getEventRequirements: tool({
+    description: "Read the event fields and whether they are required from the database schema, plus the attendee requirement. Use after the proposed booking slot is clear.",
+    inputSchema: z.strictObject({}),
+    execute: getEventRequirements,
+  }),
+
+  findEventAttendees: tool({
+    description: "Find registered attendee candidates by a name or email supplied by the user. Excludes the current organizer and returns user IDs for matching candidates.",
+    inputSchema: z.strictObject({
+      query: z.string().trim().min(1).describe("An attendee name or email supplied by the user."),
+    }),
+    execute: findEventAttendees,
+  }),
+
   createEvent: tool({
-    description: "Create an event with the current calendar user as organizer. Returns the created event, or null if creation did not occur.",
+    description: "Create a confirmed event with the current calendar user as organizer and link at least one other registered user as an attendee. Returns the created event or null if creation did not occur.",
     inputSchema: z.strictObject({
       name: z.string().trim().min(1).describe("The event title."),
       description: z.string().optional().describe("Optional event details."),
       startTime: timestamp.describe("The event start in ISO 8601 with a timezone offset."),
       endTime: timestamp.describe("The event end in ISO 8601 with a timezone offset."),
+      attendeeIds: z.array(z.uuid()).min(minimumEventAttendees)
+        .describe("Attendee user IDs returned by findEventAttendees. Each attendee must be different from the organizer."),
     }).refine(({ startTime, endTime }) => Date.parse(endTime) > Date.parse(startTime), {
       message: "The end time must be after the start time.",
       path: ["endTime"],
@@ -35,7 +72,7 @@ export const calendarTools = {
   }),
 
   filterEvents: tool({
-    description: "Find events the current user organizes or attends. Supplied filters are combined and results are ordered by start time.",
+    description: "Search all calendar events across organizers and attendees. Supplied filters are combined and results are ordered by start time.",
     inputSchema: z.strictObject({
       name: z.string().trim().min(1).optional().describe("A case-insensitive substring of the event title."),
       startTime: timestamp.optional().describe("Earliest event start, inclusive."),
