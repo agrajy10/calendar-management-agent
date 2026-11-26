@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { openai } from "@ai-sdk/openai";
-import { pipeUIMessageStreamToResponse, streamText, toUIMessageStream } from "ai";
+import { isStepCount, pipeUIMessageStreamToResponse, streamText, toUIMessageStream } from "ai";
+import { calendarTools } from "./calendar-tools.js";
+
+const calendarInstructions = readFileSync(
+  new URL("../prompts/calendar-manager.md", import.meta.url),
+  "utf8",
+);
 
 export async function streamConversation(req, res) {
   const abort = new AbortController();
@@ -9,7 +16,10 @@ export async function streamConversation(req, res) {
   try {
     const result = streamText({
       model: openai.responses(process.env.OPENAI_MODEL),
+      instructions: `${calendarInstructions}\n\nCurrent time (UTC): ${new Date().toISOString()}`,
       prompt: req.body.message,
+      tools: calendarTools,
+      stopWhen: isStepCount(5),
       providerOptions: { openai: { store: false } },
       abortSignal: abort.signal,
     });
