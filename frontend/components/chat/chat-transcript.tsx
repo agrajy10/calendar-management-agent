@@ -1,6 +1,6 @@
 import { isToolUIPart, type ChatStatus, type DynamicToolUIPart, type TextUIPart, type ToolUIPart, type UIMessage } from "ai";
 import { CalendarDays } from "lucide-react";
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Message, MessageAvatar, MessageContent } from "@/components/ui/message";
 import {
@@ -12,6 +12,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { getMessageText } from "./conversation-transport";
+import { EventCards } from "./event-card";
 import { ToolProgress } from "./tool-progress";
 
 const emptyTranscript = (
@@ -108,7 +109,10 @@ function AssistantMessage({ parts, active }: { parts: TranscriptPart[]; active: 
             {part.text}
           </p>
         ) : (
-          <ToolProgress key={part.toolCallId} part={part} active={active} />
+          <Fragment key={part.toolCallId}>
+            <ToolProgress part={part} active={active} />
+            {part.state === "output-available" ? <EventCards output={part.output} /> : null}
+          </Fragment>
         ))}
       </MessageContent>
     </Message>

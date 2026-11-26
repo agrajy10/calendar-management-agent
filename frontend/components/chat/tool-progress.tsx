@@ -18,6 +18,11 @@ const labelsByTool: Record<string, { running: string; complete: string; failed: 
     complete: "Attendee lookup complete",
     failed: "Couldn’t look up attendees",
   },
+  createEvent: {
+    running: "Creating event…",
+    complete: "Event creation request complete",
+    failed: "Couldn’t create the event",
+  },
   filterEvents: {
     running: "Searching calendar…",
     complete: "Calendar search complete",

@@ -18,6 +18,15 @@ function visibleTo(userId) {
   )`;
 }
 
+function eventWithAttendees() {
+  return sql`e.*, array(
+    select u.name
+    from user_event ue join users u on u.id = ue.user_id
+    where ue.event_id = e.id
+    order by u.name, u.id
+  ) as attendee_names`;
+}
+
 export async function createEvent({ name, description = null, startTime, endTime, attendeeIds = [] }) {
   const userId = getUserId();
   const ids = [...new Set(attendeeIds.map((id) => id.toLowerCase()))];
@@ -27,8 +36,9 @@ export async function createEvent({ name, description = null, startTime, endTime
 
   return sql.begin(async (tx) => {
     const attendees = await tx`
-      select id from users
+      select id, name from users
       where id = any(${ids}::uuid[]) and id <> ${userId}
+      order by name, id
     `;
     if (attendees.length !== ids.length) {
       throw new Error("Every attendee must be a calendar user other than the organizer.");
@@ -46,7 +56,11 @@ export async function createEvent({ name, description = null, startTime, endTime
 
     const links = attendees.map(({ id }) => ({ event_id: event.id, user_id: id }));
     await tx`insert into user_event ${tx(links, "event_id", "user_id")}`;
-    return { ...event, attendee_ids: attendees.map(({ id }) => id) };
+    return {
+      ...event,
+      attendee_ids: attendees.map(({ id }) => id),
+      attendee_names: attendees.map(({ name }) => name),
+    };
   });
 }
 
@@ -100,7 +114,7 @@ export async function deleteEvent(eventId) {
 export async function getEventById(eventId) {
   const userId = getUserId();
   const [event] = await sql`
-    select e.* from events e
+    select ${eventWithAttendees()} from events e
     where e.id = ${eventId} and ${visibleTo(userId)}
   `;
   return event ?? null;
@@ -127,7 +141,7 @@ export async function filterEvents({ name, startTime, endTime, createdAt } = {})
     : sql``;
 
   return sql`
-    select e.* from events e
+    select ${eventWithAttendees()} from events e
     ${where}
     order by e.start_time, e.id
   `;

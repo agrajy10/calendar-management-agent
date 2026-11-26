@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { calendarEventSchema, toCalendarEvent } from "./calendar-event.js";
 import {
   createEvent,
   deleteEvent,
@@ -56,7 +57,11 @@ export const calendarTools = {
       message: "The end time must be after the start time.",
       path: ["endTime"],
     }),
-    execute: createEvent,
+    outputSchema: calendarEventSchema.nullable(),
+    execute: async (input) => {
+      const event = await createEvent(input);
+      return event && toCalendarEvent(event);
+    },
   }),
 
   deleteEvent: tool({
@@ -68,7 +73,11 @@ export const calendarTools = {
   getEventById: tool({
     description: "Look up one event the current user organizes or attends. Returns the event or null if there is no visible match.",
     inputSchema: eventIdInput,
-    execute: ({ eventId }) => getEventById(eventId),
+    outputSchema: calendarEventSchema.nullable(),
+    execute: async ({ eventId }) => {
+      const event = await getEventById(eventId);
+      return event && toCalendarEvent(event);
+    },
   }),
 
   filterEvents: tool({
@@ -79,6 +88,7 @@ export const calendarTools = {
       endTime: timestamp.optional().describe("Latest event end, inclusive."),
       createdAt: timestamp.optional().describe("Earliest event creation time, inclusive."),
     }),
-    execute: filterEvents,
+    outputSchema: z.array(calendarEventSchema),
+    execute: async (input) => (await filterEvents(input)).map(toCalendarEvent),
   }),
 };
