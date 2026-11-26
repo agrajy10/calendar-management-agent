@@ -65,7 +65,7 @@ export const calendarTools = {
   }),
 
   deleteEvent: tool({
-    description: "Delete a specific event that the current user organizes. Use only for a clear request to delete that event. Returns the deleted event, or null if it could not be deleted.",
+    description: "Request human approval to delete one event found using filterEvents. Only events organized by the current user can be deleted. Returns the deleted event or null after approval.",
     inputSchema: eventIdInput,
     execute: ({ eventId }) => deleteEvent(eventId),
   }),
@@ -81,8 +81,9 @@ export const calendarTools = {
   }),
 
   filterEvents: tool({
-    description: "Search all calendar events across organizers and attendees. Supplied filters are combined and results are ordered by start time.",
+    description: "Search all calendar events across organizers and attendees. Use this to find deletion candidates. Supplied filters are combined and results are ordered by start time.",
     inputSchema: z.strictObject({
+      eventId: z.uuid().optional().describe("An exact event ID if provided by the user."),
       name: z.string().trim().min(1).optional().describe("A case-insensitive substring of the event title."),
       startTime: timestamp.optional().describe("Earliest event start, inclusive."),
       endTime: timestamp.optional().describe("Latest event end, inclusive."),

@@ -129,8 +129,9 @@ export async function findEventConflicts({ startTime, endTime }) {
   `;
 }
 
-export async function filterEvents({ name, startTime, endTime, createdAt } = {}) {
+export async function filterEvents({ eventId, name, startTime, endTime, createdAt } = {}) {
   const conditions = [];
+  if (eventId != null) conditions.push(sql`e.id = ${eventId}`);
   if (name != null) conditions.push(sql`strpos(lower(e.name), lower(${name})) > 0`);
   if (startTime != null) conditions.push(sql`e.start_time >= ${startTime}`);
   if (endTime != null) conditions.push(sql`e.end_time <= ${endTime}`);
