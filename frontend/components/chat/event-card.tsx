@@ -1,16 +1,5 @@
 import { CalendarDays, Clock3, UsersRound } from "lucide-react";
-import { z } from "zod";
-
-export const calendarEventSchema = z.strictObject({
-  type: z.literal("event"),
-  id: z.guid(),
-  title: z.string(),
-  description: z.string().nullable(),
-  startTime: z.iso.datetime(),
-  endTime: z.iso.datetime(),
-  attendees: z.array(z.string()),
-});
-type CalendarEvent = z.infer<typeof calendarEventSchema>;
+import type { CalendarEvent } from "./calendar-event";
 
 const eventDate = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -24,16 +13,7 @@ const eventTime = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short",
 });
 
-export function EventCards({ output }: { output: unknown }) {
-  const items = Array.isArray(output) ? output : [output];
-
-  return items.map((item) => {
-    const parsed = calendarEventSchema.safeParse(item);
-    return parsed.success ? <EventCard key={parsed.data.id} event={parsed.data} /> : null;
-  });
-}
-
-function EventCard({ event }: { event: CalendarEvent }) {
+export function EventCard({ event }: { event: CalendarEvent }) {
   const start = new Date(event.startTime);
   const end = new Date(event.endTime);
   const startDate = eventDate.format(start);
@@ -58,12 +38,12 @@ function EventCard({ event }: { event: CalendarEvent }) {
             <time dateTime={event.startTime}>{eventTime.format(start)}</time>
             {" – "}
             <time dateTime={event.endTime}>
-              {startDate === endDate ? "" : `${endDate}, `}
+              {startDate !== endDate && `${endDate}, `}
               {eventTime.format(end)}
             </time>
           </p>
         </div>
-        {event.attendees.length > 0 ? (
+        {event.attendees.length > 0 && (
           <div className="flex items-start gap-2">
             <UsersRound className="mt-0.5 size-4 shrink-0 text-[#7956a5]" aria-hidden />
             <p className="min-w-0 wrap-break-word">
@@ -71,14 +51,14 @@ function EventCard({ event }: { event: CalendarEvent }) {
               {event.attendees.join(", ")}
             </p>
           </div>
-        ) : null}
+        )}
       </div>
 
-      {event.description ? (
+      {event.description && (
         <p className="mt-3 border-t border-[#eee8ee] pt-3 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word text-[#675d70]">
           {event.description}
         </p>
-      ) : null}
+      )}
     </article>
   );
 }

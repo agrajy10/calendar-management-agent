@@ -60,15 +60,15 @@ function getProgress(part: ToolUIPart | DynamicToolUIPart, active: boolean) {
   const toolName = getToolName(part);
   const labels = labelsByTool[toolName] ?? fallbackLabels;
 
+  if (!active && (part.state === "input-streaming" || part.state === "input-available")) {
+    return { label: "Calendar action interrupted", icon: CircleMinus };
+  }
+
   switch (part.state) {
     case "input-streaming":
+      return { label: "Preparing calendar action…", icon: LoaderCircle, status: "running" as const };
     case "input-available":
-      if (!active) return { label: "Calendar action interrupted", icon: CircleMinus };
-      return {
-        label: part.state === "input-streaming" ? "Preparing calendar action…" : labels.running,
-        icon: LoaderCircle,
-        status: "running" as const,
-      };
+      return { label: labels.running, icon: LoaderCircle, status: "running" as const };
     case "output-available":
       if (toolName === "updateEvent" && part.output === null) {
         return { label: labels.failed, icon: CircleAlert, status: "error" as const };
@@ -93,11 +93,14 @@ export function ToolProgress({ part, active }: { part: ToolUIPart | DynamicToolU
   if (!progress) return null;
 
   const { label, icon: Icon, status } = progress;
+  let iconClassName;
+  if (status === "running") iconClassName = "motion-safe:animate-spin";
+
   return (
     <Trace role="status">
       <TraceLine status={status}>
         <TraceIcon>
-          <Icon className={status === "running" ? "motion-safe:animate-spin" : undefined} />
+          <Icon className={iconClassName} />
         </TraceIcon>
         <TraceTitle>{label}</TraceTitle>
       </TraceLine>

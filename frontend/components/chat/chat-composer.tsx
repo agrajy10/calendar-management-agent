@@ -25,6 +25,29 @@ export function ChatComposer({ busy, error, onSend, onStop }: ChatComposerProps)
     setDraft("");
   }
 
+  let actionButton;
+  if (busy) {
+    actionButton = (
+      <InputGroupButton type="button" variant="outline" size="sm" onClick={onStop}>
+        Stop
+        <Square aria-hidden className="size-3" />
+      </InputGroupButton>
+    );
+  } else {
+    actionButton = (
+      <InputGroupButton
+        type="submit"
+        variant="default"
+        size="sm"
+        disabled={!text}
+        className="h-9 rounded-lg bg-[#62458b] px-3 text-white disabled:opacity-65"
+      >
+        Send
+        <ArrowUp aria-hidden className="size-4" />
+      </InputGroupButton>
+    );
+  }
+
   return (
     <footer className="border-t border-[#ede7ee] bg-[#fdfcf9]">
       <form
@@ -34,11 +57,11 @@ export function ChatComposer({ busy, error, onSend, onStop }: ChatComposerProps)
           send();
         }}
       >
-        {error ? (
+        {error && (
           <p role="alert" className="mb-2 text-sm text-red-700">
             Couldn’t get a reply. Try sending your message again.
           </p>
-        ) : null}
+        )}
         <label htmlFor="chat-message" className="sr-only">
           Message Calendar Agent
         </label>
@@ -58,23 +81,7 @@ export function ChatComposer({ busy, error, onSend, onStop }: ChatComposerProps)
             className="max-h-32 min-h-11 w-full px-4 pt-3.5 pb-1 text-[15px] text-[#302639] placeholder:text-[#74667e]"
           />
           <InputGroupAddon align="block-end" className="justify-end px-2.5 pb-2.5 pt-0">
-            {busy ? (
-              <InputGroupButton type="button" variant="outline" size="sm" onClick={onStop}>
-                Stop
-                <Square aria-hidden className="size-3" />
-              </InputGroupButton>
-            ) : (
-              <InputGroupButton
-                type="submit"
-                variant="default"
-                size="sm"
-                disabled={!text}
-                className="h-9 rounded-lg bg-[#62458b] px-3 text-white disabled:opacity-65"
-              >
-                Send
-                <ArrowUp aria-hidden className="size-4" />
-              </InputGroupButton>
-            )}
+            {actionButton}
           </InputGroupAddon>
         </InputGroup>
       </form>
