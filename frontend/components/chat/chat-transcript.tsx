@@ -8,6 +8,7 @@ import {
 } from "ai";
 import { CalendarDays } from "lucide-react";
 import { Fragment, memo } from "react";
+import { z } from "zod";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import {
   Message,
@@ -24,8 +25,16 @@ import {
 } from "@/components/ui/message-scroller";
 import { getMessageText } from "./conversation-transport";
 import { DeleteEventApproval, type ApprovalDecision } from "./delete-event-approval";
-import { EventCards } from "./event-card";
+import { EventCards, calendarEventSchema } from "./event-card";
 import { ToolProgress } from "./tool-progress";
+import { UpdateEventApproval } from "./update-event-approval";
+
+const eventUpdatePreview = z.object({
+  type: z.literal("event-update-preview"),
+  previewId: z.uuid(),
+  event: calendarEventSchema,
+});
+const eventUpdateInput = z.object({ previewId: z.uuid() });
 
 const emptyTranscript = (
   <div className="my-auto flex flex-col items-center gap-4 text-center">
@@ -39,6 +48,18 @@ const emptyTranscript = (
 );
 
 type TranscriptPart = TextUIPart | ToolUIPart | DynamicToolUIPart;
+
+function getUpdatePreviews(parts: TranscriptPart[]) {
+  const previews = new Map<string, z.infer<typeof calendarEventSchema>>();
+
+  for (const part of parts) {
+    if (part.type !== "tool-previewEventUpdate" || part.state !== "output-available") continue;
+    const parsed = eventUpdatePreview.safeParse(part.output);
+    if (parsed.success) previews.set(parsed.data.previewId, parsed.data.event);
+  }
+
+  return previews;
+}
 
 function isTranscriptPart(
   part: UIMessage["parts"][number],
@@ -146,6 +167,7 @@ function AssistantMessage({
   active: boolean;
   onApproval?: (decision: ApprovalDecision) => void;
 }) {
+  const updatePreviews = getUpdatePreviews(parts);
   console.log(parts);
   return (
     <Message className="gap-3 sm:gap-3.5">
@@ -156,15 +178,34 @@ function AssistantMessage({
         <span className="pt-0.5 text-xs font-semibold text-[#584566]">
           Calendar Agent
         </span>
-        {parts.map((part, index) =>
-          part.type === "text" ? (
-            <p
-              key={index}
-              className="max-w-[40rem] text-[15px] leading-relaxed whitespace-pre-wrap text-[#302639]"
-            >
-              {part.text}
-            </p>
-          ) : (
+        {parts.map((part, index) => {
+          if (part.type === "text") {
+            return (
+              <p
+                key={index}
+                className="max-w-[40rem] text-[15px] leading-relaxed whitespace-pre-wrap text-[#302639]"
+              >
+                {part.text}
+              </p>
+            );
+          }
+          if (part.type === "tool-updateEvent" && part.state === "approval-requested" &&
+              !part.approval.isAutomatic) {
+            const input = eventUpdateInput.safeParse(part.input);
+            if (!input.success) return null;
+            const event = updatePreviews.get(input.data.previewId);
+            if (!event) return null;
+            return (
+              <UpdateEventApproval
+                key={part.toolCallId}
+                approvalId={part.approval.id}
+                event={event}
+                onDecision={onApproval}
+              />
+            );
+          }
+
+          return (
             <Fragment key={part.toolCallId}>
               <ToolProgress part={part} active={active} />
               {part.state === "output-available" ? (
@@ -176,8 +217,8 @@ function AssistantMessage({
                   <DeleteEventApproval approvalId={part.approval.id} onDecision={onApproval} />
                 )}
             </Fragment>
-          ),
-        )}
+          );
+        })}
       </MessageContent>
     </Message>
   );

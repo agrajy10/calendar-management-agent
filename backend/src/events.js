@@ -64,6 +64,90 @@ export async function createEvent({ name, description = null, startTime, endTime
   });
 }
 
+async function planEventUpdate(query, userId, eventId, changes) {
+  const [event] = await query`
+    select ${eventWithAttendees()}, array(
+      select ue.user_id from user_event ue
+      where ue.event_id = e.id order by ue.user_id
+    ) as attendee_ids
+    from events e where e.id = ${eventId} and e.organizer_id = ${userId}
+  `;
+  if (!event) return null;
+
+  const startTime = changes.startTime ?? event.start_time;
+  const endTime = changes.endTime ?? event.end_time;
+  if (new Date(endTime) <= new Date(startTime)) {
+    return { error: "The event must end after it starts." };
+  }
+
+  const currentIds = new Set(event.attendee_ids);
+  const removeIds = (changes.removeAttendeeIds ?? []).map((id) => id.toLowerCase());
+  const addIds = (changes.addAttendeeIds ?? []).map((id) => id.toLowerCase());
+  if (removeIds.some((id) => !currentIds.has(id))) {
+    return { error: "Only attendees currently on the event can be removed." };
+  }
+  const nextIds = new Set([...currentIds, ...addIds]);
+  for (const id of removeIds) nextIds.delete(id);
+  const eligibleIds = [...nextIds].filter((id) => id !== userId.toLowerCase());
+  if (eligibleIds.length < minimumEventAttendees) {
+    return { error: "Keep at least one attendee other than the organizer." };
+  }
+
+  const attendees = await query`
+    select id, name from users where id = any(${[...nextIds]}::uuid[]) order by name, id
+  `;
+  if (attendees.length !== nextIds.size || addIds.includes(userId.toLowerCase())) {
+    return { error: "New attendees must be registered users other than the organizer." };
+  }
+
+  return {
+    event: {
+      ...event,
+      name: changes.name ?? event.name,
+      start_time: startTime,
+      end_time: endTime,
+      attendee_names: attendees.map(({ name }) => name),
+    },
+    addIds: [...nextIds].filter((id) => !currentIds.has(id)),
+    removeIds,
+  };
+}
+
+export async function previewEventUpdate({ eventId, changes }) {
+  return planEventUpdate(sql, getUserId(), eventId, changes);
+}
+
+export async function updateEvent({ eventId, changes }) {
+  const userId = getUserId();
+  return sql.begin(async (tx) => {
+    const [ownedEvent] = await tx`
+      select id from events where id = ${eventId} and organizer_id = ${userId} for update
+    `;
+    if (!ownedEvent) return null;
+
+    const plan = await planEventUpdate(tx, userId, eventId, changes);
+    if (!plan || plan.error) return null;
+
+    const [event] = await tx`
+      update events set
+        name = coalesce(${changes.name ?? null}::varchar, name),
+        start_time = coalesce(${changes.startTime ?? null}::timestamptz, start_time),
+        end_time = coalesce(${changes.endTime ?? null}::timestamptz, end_time)
+      where id = ${eventId} and organizer_id = ${userId}
+      returning *
+    `;
+    if (!event) return null;
+    if (plan.removeIds.length > 0) {
+      await tx`delete from user_event where event_id = ${eventId} and user_id = any(${plan.removeIds}::uuid[])`;
+    }
+    if (plan.addIds.length > 0) {
+      const links = plan.addIds.map((userId) => ({ event_id: eventId, user_id: userId }));
+      await tx`insert into user_event ${tx(links, "event_id", "user_id")}`;
+    }
+    return { ...event, attendee_names: plan.event.attendee_names };
+  });
+}
+
 export async function getEventRequirements() {
   const fields = await sql`
     select attname as name, pg_catalog.format_type(atttypid, atttypmod) as type,

@@ -1,7 +1,7 @@
 import { CalendarDays, Clock3, UsersRound } from "lucide-react";
 import { z } from "zod";
 
-const calendarEventSchema = z.strictObject({
+export const calendarEventSchema = z.strictObject({
   type: z.literal("event"),
   id: z.guid(),
   title: z.string(),

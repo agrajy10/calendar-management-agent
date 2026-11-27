@@ -33,6 +33,16 @@ const labelsByTool: Record<string, { running: string; complete: string; failed: 
     complete: "Event lookup complete",
     failed: "Couldn’t look up the event",
   },
+  previewEventUpdate: {
+    running: "Preparing proposed changes…",
+    complete: "Update preview ready",
+    failed: "Couldn’t prepare the update",
+  },
+  updateEvent: {
+    running: "Preparing to save changes…",
+    complete: "Event updated",
+    failed: "Couldn’t update the event",
+  },
   deleteEvent: {
     running: "Removing event…",
     complete: "Event removal request complete",
@@ -47,7 +57,8 @@ const fallbackLabels = {
 };
 
 function getProgress(part: ToolUIPart | DynamicToolUIPart, active: boolean) {
-  const labels = labelsByTool[getToolName(part)] ?? fallbackLabels;
+  const toolName = getToolName(part);
+  const labels = labelsByTool[toolName] ?? fallbackLabels;
 
   switch (part.state) {
     case "input-streaming":
@@ -59,7 +70,17 @@ function getProgress(part: ToolUIPart | DynamicToolUIPart, active: boolean) {
         status: "running" as const,
       };
     case "output-available":
+      if (toolName === "updateEvent" && part.output === null) {
+        return { label: labels.failed, icon: CircleAlert, status: "error" as const };
+      }
+      if (toolName === "previewEventUpdate" && part.output && typeof part.output === "object" &&
+          "error" in part.output) {
+        return { label: labels.failed, icon: CircleAlert, status: "error" as const };
+      }
       return { label: labels.complete, icon: CircleCheck };
+    case "output-denied":
+      if (toolName === "updateEvent") return { label: "Changes weren’t saved", icon: CircleMinus };
+      return null;
     case "output-error":
       return { label: labels.failed, icon: CircleAlert, status: "error" as const };
     default:

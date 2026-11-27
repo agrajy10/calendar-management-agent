@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { calendarEventSchema, toCalendarEvent } from "./calendar-event.js";
+import { eventUpdateTools } from "./event-update-tools.js";
 import {
   createEvent,
   deleteEvent,
@@ -18,6 +19,7 @@ const eventIdInput = z.strictObject({
 });
 
 export const calendarTools = {
+  ...eventUpdateTools,
   checkEventConflicts: tool({
     description: "Check a proposed booking window against all calendar events. Returns overlapping events, including events that cross either boundary. An empty result means no conflicts were found.",
     inputSchema: z.strictObject({
@@ -81,7 +83,7 @@ export const calendarTools = {
   }),
 
   filterEvents: tool({
-    description: "Search all calendar events across organizers and attendees. Use this to find deletion candidates. Supplied filters are combined and results are ordered by start time.",
+    description: "Search all calendar events across organizers and attendees. Use this to find deletion or update candidates. Supplied filters are combined and results are ordered by start time.",
     inputSchema: z.strictObject({
       eventId: z.uuid().optional().describe("An exact event ID if provided by the user."),
       name: z.string().trim().min(1).optional().describe("A case-insensitive substring of the event title."),

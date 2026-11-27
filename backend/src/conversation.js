@@ -7,6 +7,7 @@ import {
   toUIMessageStream,
 } from "ai";
 import { calendarTools } from "./calendar-tools.js";
+import { approveEventUpdate } from "./event-update-tools.js";
 
 const calendarInstructions = readFileSync(
   new URL("../prompts/calendar-manager.md", import.meta.url),
@@ -56,8 +57,9 @@ export async function streamConversation(req, res) {
       tools: calendarTools,
       toolApproval: {
         deleteEvent: "user-approval",
+        updateEvent: approveEventUpdate,
       },
-      stopWhen: isStepCount(5),
+      stopWhen: isStepCount(10),
       providerOptions: { openai: { store: false } },
       abortSignal: abort.signal,
       onEnd: ({ finishReason, responseMessages }) => {
