@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Message, MessageAvatar, MessageContent } from "@/components/ui/message";
 import { calendarEventSchema, type CalendarEvent } from "./calendar-event";
 import type { ApprovalDecision } from "./delete-event-approval";
+import { MessageMarkdown } from "./message-markdown";
 import { ToolResponse } from "./tool-response";
 import type { TranscriptPart } from "./transcript-parts";
 
@@ -46,14 +47,7 @@ export function AssistantMessage({
         </span>
         {parts.map((part, index) => {
           if (part.type === "text") {
-            return (
-              <p
-                key={index}
-                className="max-w-[40rem] text-[15px] leading-relaxed whitespace-pre-wrap text-[#302639]"
-              >
-                {part.text}
-              </p>
-            );
+            return <MessageMarkdown key={index} text={part.text} />;
           }
 
           return (
