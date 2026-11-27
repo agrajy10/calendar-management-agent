@@ -16,17 +16,33 @@ const historyByChatId = new Map();
 const activeChats = new Set();
 
 export async function streamConversation(req, res) {
-  const { chatId, message } = req.body;
+  const { chatId, message, approvalId, approved } = req.body;
   if (activeChats.has(chatId)) {
     return res
       .status(409)
       .json({ error: "A reply is already streaming for this conversation." });
   }
 
-  const messages = [
-    ...(historyByChatId.get(chatId) ?? []),
-    { role: "user", content: message },
-  ];
+  const history = historyByChatId.get(chatId) ?? [];
+  let nextMessage = { role: "user", content: message };
+  if (approvalId !== undefined) {
+    const parts = history.flatMap(({ content }) => Array.isArray(content) ? content : []);
+    const requested = parts.some((part) =>
+      part.type === "tool-approval-request" && part.approvalId === approvalId && !part.isAutomatic,
+    );
+    const answered = parts.some((part) =>
+      part.type === "tool-approval-response" && part.approvalId === approvalId,
+    );
+    if (!requested || answered) {
+      return res.status(409).json({ error: "This approval is no longer pending for this conversation." });
+    }
+    nextMessage = {
+      role: "tool",
+      content: [{ type: "tool-approval-response", approvalId, approved }],
+    };
+  }
+
+  const messages = [...history, nextMessage];
   activeChats.add(chatId);
   const abort = new AbortController();
   const onClose = () => abort.abort();
@@ -38,6 +54,9 @@ export async function streamConversation(req, res) {
       instructions: `${calendarInstructions}\n\nCurrent time (UTC): ${new Date().toISOString()}`,
       messages,
       tools: calendarTools,
+      toolApproval: {
+        deleteEvent: "user-approval",
+      },
       stopWhen: isStepCount(5),
       providerOptions: { openai: { store: false } },
       abortSignal: abort.signal,
