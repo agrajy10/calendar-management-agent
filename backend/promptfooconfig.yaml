@@ -1,0 +1,14 @@
+description: Promptfoo smoke test
+
+prompts:
+  - 'Hello, {{name}}!'
+
+providers:
+  - echo
+
+tests:
+  - vars:
+      name: Calendar Agent
+    assert:
+      - type: equals
+        value: Hello, Calendar Agent!
