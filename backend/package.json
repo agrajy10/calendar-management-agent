@@ -23,6 +23,6 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
-    "promptfoo": "0.126.0"
+    "deepeval": "^0.9.26"
   }
 }
